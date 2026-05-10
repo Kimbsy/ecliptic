@@ -150,8 +150,8 @@
           wheel-pos (mapv - rpos (map #(/ % 2) [wd 0]))
           motor-pos (mapv + rpos [(+ wr (/ (- wrm-d mw) 2)) 0])
           axle-w 20
-          bt 20
-          bd (+ axle-w (* bt 2))
+          bt 12
+          bd 42
           bh fh
           bearing-pos (mapv + rpos [(- (/ bd 2)) bh])
           top-pos (mapv - rpos [tr (+ td 5)])]

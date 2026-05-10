@@ -21,3 +21,5 @@ and evaluate the `base-design.base.clj` namespace to see the model, then run:
 ``` bash
 openscad -o CAD/base.stl CAD/base.scad
 ```
+
+or press `f6` to render and `f7` to export as stl in openscd
