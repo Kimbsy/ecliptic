@@ -12,7 +12,5 @@ Once the teensy is running uLisp we can interact with the REPL using the platfor
 
 ## To Do
 
-- figure out how to connect to wifi
-- figure out how to get UTC time
 - figure out how to talk to the teensy via a serial connection
 - figure out how to accept wifi creds from the teensy

@@ -19,8 +19,8 @@ void setupMotor(motor m) {
 }
 
 void setup() {
-    pinMode(LED, OUTPUT);
     Serial.begin(9600);
+    pinMode(LED, OUTPUT);
 
     setupMotor(m1);
     setupMotor(m2);
