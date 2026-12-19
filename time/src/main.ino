@@ -7,6 +7,9 @@
 #define WIFI_PASS ""
 #define URL "https://timeapi.io/api/Time/current/zone?timeZone=UTC"
 
+#define UART_TX 21 // (D6) white wire
+#define UART_RX 20 // (D7) yellow wire
+
 const char* root_ca = \
 "-----BEGIN CERTIFICATE-----\n" \
 "MIIFijCCA3KgAwIBAgIQdY39i658BwD6qSWn4cetFDANBgkqhkiG9w0BAQwFADBf\n" \
@@ -44,12 +47,12 @@ const char* root_ca = \
 WiFiClientSecure* client;
 HTTPClient https;
 
-void setup() {
-    Serial.begin(9600);
-    while (!Serial) {delay(100);}
+void setupUART() {
+    Serial1.begin(115200, SERIAL_8N1, UART_RX, UART_TX);
+    while (!Serial1) {delay(100);}
+}
 
-    delay(3000);
-
+void setupWiFi() {
     Serial.println();
     Serial.println("******************************************************");
     Serial.print("Connecting to ");
@@ -70,6 +73,20 @@ void setup() {
 
     client = new WiFiClientSecure;
     client->setCACert(root_ca);
+}
+
+void setup() {
+    Serial.begin(9600);
+    while (!Serial) {delay(100);}
+
+    setupUART();
+
+    delay(3000);
+
+    //setupWiFi();
+
+
+    Serial.println("STARTING!!!!!");
 }
 
 // {"year":2026,"month":12,"day":18,"hour":20,"minute":44,"seconds":19,"milliSeconds":306,"dateTime":"2026-12-18T20:44:19.3068773","date":"12/18/2026","time":"20:44","timeZone":"UTC","dayOfWeek":"Friday","dstActive":false}
@@ -101,38 +118,44 @@ int parseKey(String json, const char* key) {
 }
 
 void loop() {
-    // begin the connection
-    if (https.begin(*client, URL)) {
-        // send the http request
-        int http_code = https.GET();
-        // code is negative on error
-        if (http_code > 0) {
-            Serial.println(http_code);
-            if (http_code == HTTP_CODE_OK) {
-                String body = https.getString();
-                Serial.println(body);
 
-                //extract the values we care about from the json.
-                int month = parseKey(body, "month");
-                int day = parseKey(body, "day");
-                int hour = parseKey(body, "hour");
-                int minute = parseKey(body, "minute");
-                int seconds = parseKey(body, "seconds");
-
-                Serial.println("Month:   " + String(month));
-                Serial.println("Day:     " + String(day));
-                Serial.println("Hour:    " + String(hour));
-                Serial.println("Minute:  " + String(minute));
-                Serial.println("Seconds: " + String(seconds));
-            }
-        } else {
-            Serial.printf("request failed: %s\n", https.errorToString(http_code).c_str());
-        }
-        // close connection
-        https.end();
-    } else {
-        Serial.println("unable to connect to host");
+    if (Serial1.available()) {
+        int incoming = Serial1.read();
+        Serial.print((char)incoming);
     }
 
-    delay(10000);
+    /* // begin the connection */
+    /* if (https.begin(*client, URL)) { */
+    /*     // send the http request */
+    /*     int http_code = https.GET(); */
+    /*     // code is negative on error */
+    /*     if (http_code > 0) { */
+    /*         Serial.println(http_code); */
+    /*         if (http_code == HTTP_CODE_OK) { */
+    /*             String body = https.getString(); */
+    /*             Serial.println(body); */
+
+    /*             //extract the values we care about from the json. */
+    /*             int month = parseKey(body, "month"); */
+    /*             int day = parseKey(body, "day"); */
+    /*             int hour = parseKey(body, "hour"); */
+    /*             int minute = parseKey(body, "minute"); */
+    /*             int seconds = parseKey(body, "seconds"); */
+
+    /*             Serial.println("Month:   " + String(month)); */
+    /*             Serial.println("Day:     " + String(day)); */
+    /*             Serial.println("Hour:    " + String(hour)); */
+    /*             Serial.println("Minute:  " + String(minute)); */
+    /*             Serial.println("Seconds: " + String(seconds)); */
+    /*         } */
+    /*     } else { */
+    /*         Serial.printf("request failed: %s\n", https.errorToString(http_code).c_str()); */
+    /*     } */
+    /*     // close connection */
+    /*     https.end(); */
+    /* } else { */
+    /*     Serial.println("unable to connect to host"); */
+    /* } */
+
+    // delay(10000);
 }

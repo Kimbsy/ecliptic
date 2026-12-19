@@ -1,6 +1,9 @@
 #define LED 13
 #define STEPS_PER_REV 200
 
+#define UART_TX 14 // yellow wire
+#define UART_RX 15 // white wire
+
 struct motor {
     int id;
     int dirPin;
@@ -18,12 +21,23 @@ void setupMotor(motor m) {
     pinMode(m.stepPin, OUTPUT);    
 }
 
+void setupUART() {
+    // 14/15 is Serial 3 for Teensy 4.1
+    Serial3.begin(115200, SERIAL_8N1);
+    while (!Serial3) {delay(100);}
+}
+
 void setup() {
     Serial.begin(9600);
     pinMode(LED, OUTPUT);
 
     setupMotor(m1);
     setupMotor(m2);
+
+    setupUART();
+
+    delay(3000);
+
 }
 
 void blink(int time) {
@@ -61,19 +75,25 @@ void move(motor m, double angle) {
 }
 
 void loop() {
-    
-    delay(1000);
 
-    move(m1, 180);
-    move(m1, -180);
-    blink(500);
+    Serial.println("SENDING!");
+    Serial3.println("Hello from teensy!");
+    Serial3.flush();
 
     delay(1000);
 
-    move(m2, 180);
-    move(m2, -180);
-    blink(250);
-    blink(250);
+    /* delay(1000); */
 
-    Serial.print("FOO\n");   
+    /* move(m1, 180); */
+    /* move(m1, -180); */
+    /* blink(500); */
+
+    /* delay(1000); */
+
+    /* move(m2, 180); */
+    /* move(m2, -180); */
+    /* blink(250); */
+    /* blink(250); */
+
+    /* Serial.print("FOO\n");    */
 }
