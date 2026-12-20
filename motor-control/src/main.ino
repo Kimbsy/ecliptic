@@ -28,7 +28,9 @@ void setupUART() {
     while (!Serial3) {delay(100);}
 }
 
-// util, use to save credentials initially.
+/**
+ * Util function, use to save credentials initially.
+ */
 void writeCreds() {
     SD.remove("credentials.txt");
     File creds_file = SD.open("credentials.txt", FILE_WRITE);
@@ -43,7 +45,7 @@ void writeCreds() {
 String wifi_ssid;
 String wifi_password;
 
-void fetchData() {
+void fetchCreds() {
     if (!SD.begin(chip_select)) {
         Serial.println("Card failed, or not present");
         return;
@@ -57,8 +59,10 @@ void fetchData() {
         boolean reading_ssid = true;
         while (creds_file.available()) {
             char c = creds_file.read();
-            if (c == '\n') {
+            if (c == '\r') {
                 reading_ssid = false;
+                // read the additional '\n'
+                creds_file.read();
             } else {
                 if (reading_ssid) {
                     wifi_ssid += c;
@@ -73,19 +77,63 @@ void fetchData() {
     Serial.println("Wifi SSID: " + wifi_ssid);
 }
 
-void setup() {
-    Serial.begin(9600);
-    pinMode(LED, OUTPUT);
+// @TODO: does readLine need to block until it gets some data? probably right? might be very easy to get into deadlocks
 
-    // a bit of time to connect serial monitor
-    delay(3000);
+/**
+ * Read a line from the shared UART connection.
+ */
+String readLine() {
+    String out = "";
+    while (Serial3.available()) {
+        char c = (char) Serial3.read();
+        if (c == '\n') {
+            return out;
+        }
+        out += c;
+    }
+    Serial.println("Read line: " + out);
+    return out;
+}
 
-    setupMotor(m1);
-    setupMotor(m2);
+/**
+ * Write a line to the shared UART connection.
+ */
+void writeLine(String s) {
+    Serial.println("Writing line: " + s);
+    // don't use println, this way we control exactly which newline
+    // chars we send.
+    Serial3.print(s + '\n');
+    Serial3.flush();
+}
 
-    setupUART();
+void sendCredsCommand() {
+    writeLine("CREDS");
+    writeLine(wifi_ssid);
+    writeLine(wifi_password);
+}
 
-    fetchData();
+void sendTimeCommand() {
+    Serial.println("Sending time command");
+    writeLine("TIME");
+    String month = readLine();
+
+    // if something failed while getting time ESP will return a single
+    // "-1" line.
+    if (month == "-1") {
+        return;
+    }
+
+    String day = readLine();
+    String hour = readLine();
+    String minute = readLine();
+    String second = readLine();
+
+    // @TODO: actually persist, then use this data
+    Serial.println("MONTH:  " + String(month));
+    Serial.println("DAY:    " + String(day));
+    Serial.println("HOUR:   " + String(hour));
+    Serial.println("MINUTE: " + String(minute));
+    Serial.println("SECOND: " + String(second));
 }
 
 void blink(int time) {
@@ -122,13 +170,25 @@ void move(motor m, double angle) {
     }
 }
 
+void setup() {
+    Serial.begin(9600);
+    pinMode(LED, OUTPUT);
+
+    // a bit of time to connect serial monitor
+    delay(7000);
+
+    setupMotor(m1);
+    setupMotor(m2);
+    setupUART();
+    fetchCreds();
+    sendCredsCommand();
+}
+
 void loop() {
 
-    Serial.println("SENDING!");
-    Serial3.println("Hello from teensy!");
-    Serial3.flush();
+    sendTimeCommand();
 
-    delay(1000);
+    delay(5000);
 
     /* delay(1000); */
 

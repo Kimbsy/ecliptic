@@ -3,8 +3,6 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 
-#define WIFI_SSID ""
-#define WIFI_PASS ""
 #define URL "https://timeapi.io/api/Time/current/zone?timeZone=UTC"
 
 #define UART_TX 21 // (D6) white wire
@@ -47,6 +45,9 @@ const char* root_ca = \
 WiFiClientSecure* client;
 HTTPClient https;
 
+String wifi_ssid;
+String wifi_password;
+
 void setupUART() {
     Serial1.begin(115200, SERIAL_8N1, UART_RX, UART_TX);
     while (!Serial1) {delay(100);}
@@ -54,12 +55,24 @@ void setupUART() {
 
 void setupWiFi() {
     Serial.println();
-    Serial.println("******************************************************");
+
+    if (WiFi.status() == WL_CONNECTED) {
+        Serial.println("WiFi connected");
+        Serial.print("IP address: ");
+        Serial.println(WiFi.localIP());
+        return;
+    }
+
     Serial.print("Connecting to ");
-    Serial.println(WIFI_SSID);
+    Serial.println(wifi_ssid);
+
+    Serial.println(wifi_ssid);
+    Serial.println(wifi_ssid.length());
+    Serial.println(wifi_password);
+    Serial.println(wifi_password.length());
 
     WiFi.mode(WIFI_STA);
-    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    WiFi.begin(wifi_ssid, wifi_password);
 
     while (WiFi.status() != WL_CONNECTED) {
         delay(500);
@@ -75,18 +88,29 @@ void setupWiFi() {
     client->setCACert(root_ca);
 }
 
-void setup() {
-    Serial.begin(9600);
-    while (!Serial) {delay(100);}
+/**
+ * Read a line from the shared UART connection.
+ */
+String readLine() {
+    String out = "";
+    while (Serial1.available()) {
+        char c = (char) Serial1.read();
+        if (c == '\n') {
+            return out;
+        }
+        out += c;
+    }
+    Serial.println("Read line: " + out);
+    return out;
+}
 
-    setupUART();
-
-    delay(3000);
-
-    //setupWiFi();
-
-
-    Serial.println("STARTING!!!!!");
+/**
+ * Write a line to the shared UART connection.
+ */
+void writeLine(String s) {
+    Serial.println("Writing line: " + s);
+    Serial1.print(s + '\n');
+    Serial1.flush();
 }
 
 // {"year":2026,"month":12,"day":18,"hour":20,"minute":44,"seconds":19,"milliSeconds":306,"dateTime":"2026-12-18T20:44:19.3068773","date":"12/18/2026","time":"20:44","timeZone":"UTC","dayOfWeek":"Friday","dstActive":false}
@@ -117,45 +141,81 @@ int parseKey(String json, const char* key) {
     return out;
 }
 
-void loop() {
+void handleCredsCommand() {
+    Serial.println("> Handling CREDS command");
+    wifi_ssid = readLine();
+    wifi_password = readLine();
+    setupWiFi();
+}
 
-    if (Serial1.available()) {
-        int incoming = Serial1.read();
-        Serial.print((char)incoming);
+// @TODO: if we get a non-200 response, we should double check wifi is still connected and reconnect if not.
+
+void handleTimeCommand() {
+    Serial.println("> Handling TIME command");
+
+    // begin the connection
+    if (https.begin(*client, URL)) {
+        // send the http request
+        int http_code = https.GET();
+        // code is negative on error
+        if (http_code > 0) {
+            Serial.println(http_code);
+            if (http_code == HTTP_CODE_OK) {
+                String body = https.getString();
+                Serial.println(body);
+
+                //extract the values we care about from the json.
+                int month = parseKey(body, "month");
+                int day = parseKey(body, "day");
+                int hour = parseKey(body, "hour");
+                int minute = parseKey(body, "minute");
+                int second = parseKey(body, "seconds");
+
+                writeLine(String(month));
+                writeLine(String(day));
+                writeLine(String(hour));
+                writeLine(String(minute));
+                writeLine(String(second));
+            }
+        } else {
+            Serial.printf("request failed: %s\n", https.errorToString(http_code).c_str());
+            // send error value, need to send something
+            writeLine("-1");
+        }
+        // close connection
+        https.end();
+    } else {
+        Serial.println("unable to connect to host");
+        // send error value, need to send something
+        writeLine("-1");
     }
+}
 
-    /* // begin the connection */
-    /* if (https.begin(*client, URL)) { */
-    /*     // send the http request */
-    /*     int http_code = https.GET(); */
-    /*     // code is negative on error */
-    /*     if (http_code > 0) { */
-    /*         Serial.println(http_code); */
-    /*         if (http_code == HTTP_CODE_OK) { */
-    /*             String body = https.getString(); */
-    /*             Serial.println(body); */
+void handleCommands() {
+    if (Serial1.available()) {
+        String command = readLine();
+        Serial.println(command);
+        Serial.println(command.length());
+        if (command == String("CREDS")) {
+            handleCredsCommand();
+        } else if (command == String("TIME")) {
+            Serial.println("AHHHHH");
+            handleTimeCommand();
+        }
+    }
+}
 
-    /*             //extract the values we care about from the json. */
-    /*             int month = parseKey(body, "month"); */
-    /*             int day = parseKey(body, "day"); */
-    /*             int hour = parseKey(body, "hour"); */
-    /*             int minute = parseKey(body, "minute"); */
-    /*             int seconds = parseKey(body, "seconds"); */
+void setup() {
+    Serial.begin(9600);
+    while (!Serial) {delay(100);}
 
-    /*             Serial.println("Month:   " + String(month)); */
-    /*             Serial.println("Day:     " + String(day)); */
-    /*             Serial.println("Hour:    " + String(hour)); */
-    /*             Serial.println("Minute:  " + String(minute)); */
-    /*             Serial.println("Seconds: " + String(seconds)); */
-    /*         } */
-    /*     } else { */
-    /*         Serial.printf("request failed: %s\n", https.errorToString(http_code).c_str()); */
-    /*     } */
-    /*     // close connection */
-    /*     https.end(); */
-    /* } else { */
-    /*     Serial.println("unable to connect to host"); */
-    /* } */
+    setupUART();
 
-    // delay(10000);
+    delay(3000);
+
+    Serial.println("STARTING!!!!!");
+}
+
+void loop() {
+    handleCommands();
 }
