@@ -12,4 +12,4 @@ Once the teensy is running uLisp we can interact with the REPL using the platfor
 
 ## To Do
 
-- figure out how to read from the sd card to get wifi creds
+- write current motor position to sd card after moving (so we now where we're starting from)

@@ -1,8 +1,12 @@
+#include <SD.h>
+
 #define LED 13
 #define STEPS_PER_REV 200
 
 #define UART_TX 14 // yellow wire
 #define UART_RX 15 // white wire
+
+const int chip_select = BUILTIN_SDCARD;
 
 struct motor {
     int id;
@@ -14,9 +18,6 @@ motor m1 = {1, 6, 7};
 motor m2 = {2, 8, 9};
 
 void setupMotor(motor m) {
-    Serial.print(m.dirPin);
-    Serial.print(", ");
-    Serial.println(m.stepPin);
     pinMode(m.dirPin, OUTPUT);
     pinMode(m.stepPin, OUTPUT);    
 }
@@ -27,17 +28,64 @@ void setupUART() {
     while (!Serial3) {delay(100);}
 }
 
+// util, use to save credentials initially.
+void writeCreds() {
+    SD.remove("credentials.txt");
+    File creds_file = SD.open("credentials.txt", FILE_WRITE);
+
+    if (creds_file) {
+        creds_file.println("REPLACE WITH SSID");
+        creds_file.println("REPLACE WITH PASSWORD");
+        creds_file.close();
+    }
+}
+
+String wifi_ssid;
+String wifi_password;
+
+void fetchData() {
+    if (!SD.begin(chip_select)) {
+        Serial.println("Card failed, or not present");
+        return;
+    }
+    Serial.println("Card initialised");
+
+    File creds_file = SD.open("credentials.txt");
+
+    if (creds_file) {
+        Serial.println("READING:");
+        boolean reading_ssid = true;
+        while (creds_file.available()) {
+            char c = creds_file.read();
+            if (c == '\n') {
+                reading_ssid = false;
+            } else {
+                if (reading_ssid) {
+                    wifi_ssid += c;
+                } else {
+                    wifi_password += c;
+                }
+            }
+        }
+        creds_file.close();
+    }
+
+    Serial.println("Wifi SSID: " + wifi_ssid);
+}
+
 void setup() {
     Serial.begin(9600);
     pinMode(LED, OUTPUT);
+
+    // a bit of time to connect serial monitor
+    delay(3000);
 
     setupMotor(m1);
     setupMotor(m2);
 
     setupUART();
 
-    delay(3000);
-
+    fetchData();
 }
 
 void blink(int time) {
